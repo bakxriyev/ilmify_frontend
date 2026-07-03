@@ -1,503 +1,1030 @@
-"use client"
+'use client';
 
-import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { useAuth } from "@/contexts/AuthContext"
-import { toast } from "sonner"
+import React, { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/contexts/AuthContext';
+import toast from 'react-hot-toast';
+import {
+  Phone, Lock, AlertCircle, Eye, EyeOff,
+  CheckCircle, Shield, Mail, MessageCircle, Ban,
+} from 'lucide-react';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+} from '@/components/ui/dialog';
 
-// SVG icons — inline, no emoji, no sticker overlap
-const IconPhone = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
-    <line x1="12" y1="18" x2="12.01" y2="18"/>
-  </svg>
-)
-const IconLock = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-  </svg>
-)
-const IconEye = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-    <circle cx="12" cy="12" r="3"/>
-  </svg>
-)
-const IconEyeOff = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-    <line x1="1" y1="1" x2="23" y2="23"/>
-  </svg>
-)
-const IconArrowRight = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <line x1="5" y1="12" x2="19" y2="12"/>
-    <polyline points="12 5 19 12 12 19"/>
-  </svg>
-)
-const IconGradCap = () => (
-  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+/* ─────────────── Ilmify Edu SVG Logo ─────────────── */
+const GradCapIcon = () => (
+  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
     <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
     <path d="M6 12v5c3 3 9 3 12 0v-5"/>
   </svg>
-)
-const IconBook = () => (
+);
+
+const BookIcon = () => (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
     <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
   </svg>
-)
+);
+
+/* ─────────────────────────────────────────────────── */
 
 export default function TeacherLoginPage() {
-  const [digits, setDigits] = useState("")  // only digits after +998
-  const [password, setPassword] = useState("")
-  const [showPassword, setShowPassword] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [focusedField, setFocusedField] = useState<"phone" | "password" | null>(null)
-  const [mounted, setMounted] = useState(false)
-  const { login } = useAuth()
-  const router = useRouter()
+  const router = useRouter();
+  const { login } = useAuth();
 
-  useEffect(() => { setMounted(true) }, [])
+  const [digits, setDigits] = useState('');
+  const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
+  const [showContact, setShowContact] = useState(false);
+  const [showDeactivationModal, setShowDeactivationModal] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
-  // Format digits as: XX XXX-XX-XX
+  /* ── Mount — localStorage tozalash ── */
+  useEffect(() => {
+    ['access_token', 'refresh_token', 'admin', 'teacher'].forEach(k => localStorage.removeItem(k));
+    setMounted(true);
+    return () => setMounted(false);
+  }, []);
+
+  /* ── Video loop ── */
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.playbackRate = 0.85;
+    v.play().catch(() => {/* autoplay blocked: silently ignore */});
+  }, []);
+
+  /* ── Auth check ── */
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const token = localStorage.getItem('access_token');
+    if (token && localStorage.getItem('teacher')) router.push('/teachers');
+    else if (token && localStorage.getItem('admin')) router.push('/dashboard');
+  }, [router]);
+
+  /* ── Remember phone ── */
+  useEffect(() => {
+    const saved = localStorage.getItem('rememberedTeacherPhone');
+    if (saved) {
+      setDigits(saved.replace(/\D/g, '').slice(-9));
+      setRememberMe(true);
+    }
+  }, []);
+
+  /* ── Enter key ── */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && !loading) handleLogin(e as any);
+    };
+    window.addEventListener('keypress', onKey);
+    return () => window.removeEventListener('keypress', onKey);
+  }, [loading, digits, password]);
+
+  /* ── Phone formatting ── */
   const formatDigits = (raw: string) => {
-    const d = raw.slice(0, 9)
-    let out = ""
-    if (d.length > 0) out += d.slice(0, 2)
-    if (d.length > 2) out += " " + d.slice(2, 5)
-    if (d.length > 5) out += "-" + d.slice(5, 7)
-    if (d.length > 7) out += "-" + d.slice(7, 9)
-    return out
-  }
+    const d = raw.replace(/\D/g, '').slice(0, 9);
+    let out = '';
+    if (d.length > 0) out += d.slice(0, 2);
+    if (d.length > 2) out += ' ' + d.slice(2, 5);
+    if (d.length > 5) out += '-' + d.slice(5, 7);
+    if (d.length > 7) out += '-' + d.slice(7, 9);
+    return out;
+  };
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value.replace(/\D/g, "").slice(0, 9)
-    setDigits(raw)
-  }
+    const raw = e.target.value.replace(/\D/g, '').slice(0, 9);
+    setDigits(raw);
+    setError(null);
+  };
 
-  const getRawPhone = () => "+998" + digits
+  const getRawPhone = () => '+998' + digits;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setLoading(true)
+  /* ── Login ── */
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!digits.trim() || digits.length < 9) {
+      setError('Telefon raqami noto\'g\'ri formatda');
+      return;
+    }
+    if (!password.trim()) {
+      setError('Iltimos, parolni kiriting');
+      return;
+    }
+
     try {
-      const success = await login(getRawPhone(), password, "teacher")
+      setLoading(true);
+      setError(null);
+
+      const success = await login(getRawPhone(), password, 'teacher');
+
       if (success) {
-        toast.success("Xush kelibsiz!")
-        router.push("/dashboard")
+        if (rememberMe) {
+          localStorage.setItem('rememberedTeacherPhone', digits);
+        } else {
+          localStorage.removeItem('rememberedTeacherPhone');
+        }
+
+        toast.success('Xush kelibsiz!', { duration: 2000, position: 'top-right' });
+        setTimeout(() => router.push('/dashboard'), 800);
       } else {
-        toast.error("Telefon raqam yoki parol noto'g'ri")
+        setError('Telefon raqam yoki parol noto\'g\'ri');
+        toast.error('Kirish muvaffaqiyatsiz', { duration: 3000, position: 'top-right' });
       }
     } catch (err: any) {
-      toast.error(err.message || "Login xatolik")
+      let msg = 'Kirish muvaffaqiyatsiz. Qayta urinib ko\'ring.';
+      if (err.message) msg = err.message;
+
+      setError(msg);
+
+      if (msg.includes('faol emas') || msg.includes('bloklangan')) {
+        setShowDeactivationModal(true);
+      } else {
+        toast.error(msg, { duration: 3000, position: 'top-right' });
+      }
+
+      ['access_token', 'refresh_token', 'admin', 'teacher'].forEach(k => localStorage.removeItem(k));
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   return (
-    <div style={styles.root}>
-      {/* Background orbs */}
-      <div style={styles.orb1} />
-      <div style={styles.orb2} />
-      <div style={styles.grid} />
+    <div className="teacher-login-root">
 
-      {/* Card */}
-      <div style={{ ...styles.card, opacity: mounted ? 1 : 0, transform: mounted ? "translateY(0)" : "translateY(20px)", transition: "opacity .55s ease, transform .55s ease" }}>
-        {/* Top accent line */}
-        <div style={styles.accentBar} />
-
-        <div style={styles.inner}>
-          {/* Logo */}
-          <div style={styles.logoArea}>
-            <div style={styles.ring}>
-              <div style={styles.ringDash} />
-              <div style={styles.ringInner}>
-                <IconGradCap />
-              </div>
-            </div>
-            <div style={styles.brand}>
-              EduPortal<span style={styles.brandDot}>.</span>
-            </div>
-            <div style={styles.subBadge}>
-              <IconBook />
-              <span>O'qituvchilar platformasi</span>
-            </div>
-          </div>
-
-          {/* Heading */}
-          <h1 style={styles.title}>Xush kelibsiz!</h1>
-          <p style={styles.subtitle}>Kabinetingizga kiring</p>
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} style={styles.form}>
-
-            {/* Phone */}
-            <div style={styles.fieldGroup}>
-              <label style={styles.fieldLabel} htmlFor="teacher-phone">Telefon raqam</label>
-              <div style={styles.fieldWrap}>
-                {/* Left icon */}
-                <span style={{ ...styles.leftIcon, color: focusedField === "phone" ? "#818cf8" : "#475569" }}>
-                  <IconPhone />
-                </span>
-                {/* Country prefix pill */}
-                <div style={styles.prefixPill}>
-                  <span style={styles.flag}>🇺🇿</span>
-                  <span style={styles.prefixCode}>+998</span>
-                </div>
-                <input
-                  id="teacher-phone"
-                  type="tel"
-                  inputMode="numeric"
-                  style={{
-                    ...styles.input,
-                    paddingLeft: "108px",
-                    borderColor: focusedField === "phone" ? "rgba(99,102,241,.55)" : "rgba(148,163,184,.13)",
-                    boxShadow: focusedField === "phone" ? "0 0 0 3px rgba(99,102,241,.11)" : "none",
-                  }}
-                  value={formatDigits(digits)}
-                  onChange={handlePhoneChange}
-                  onFocus={() => setFocusedField("phone")}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder="90 123-45-67"
-                  required
-                  autoComplete="tel"
-                />
-              </div>
-            </div>
-
-            {/* Password */}
-            <div style={styles.fieldGroup}>
-              <label style={styles.fieldLabel} htmlFor="teacher-pw">Parol</label>
-              <div style={styles.fieldWrap}>
-                <span style={{ ...styles.leftIcon, color: focusedField === "password" ? "#818cf8" : "#475569" }}>
-                  <IconLock />
-                </span>
-                <input
-                  id="teacher-pw"
-                  type={showPassword ? "text" : "password"}
-                  style={{
-                    ...styles.input,
-                    paddingLeft: "40px",
-                    paddingRight: "44px",
-                    borderColor: focusedField === "password" ? "rgba(99,102,241,.55)" : "rgba(148,163,184,.13)",
-                    boxShadow: focusedField === "password" ? "0 0 0 3px rgba(99,102,241,.11)" : "none",
-                  }}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onFocus={() => setFocusedField("password")}
-                  onBlur={() => setFocusedField(null)}
-                  placeholder="Parolni kiriting"
-                  required
-                  autoComplete="current-password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  style={styles.eyeBtn}
-                  aria-label={showPassword ? "Yashirish" : "Ko'rsatish"}
-                >
-                  {showPassword ? <IconEyeOff /> : <IconEye />}
-                </button>
-              </div>
-            </div>
-
-            {/* Submit */}
-            <button
-              type="submit"
-              disabled={loading}
-              style={{
-                ...styles.submitBtn,
-                opacity: loading ? 0.7 : 1,
-                cursor: loading ? "not-allowed" : "pointer",
-              }}
-            >
-              {loading ? (
-                <span style={styles.spinner} />
-              ) : (
-                <>
-                  <span style={{ position: "relative", zIndex: 1 }}>Kirish</span>
-                  <span style={{ position: "relative", zIndex: 1, display: "flex" }}>
-                    <IconArrowRight />
-                  </span>
-                </>
-              )}
-            </button>
-          </form>
-
-          <p style={styles.footer}>
-            Muammo bormi?{" "}
-            <a href="/support" style={styles.footerLink}>
-              Qo'llab-quvvatlash
-            </a>
-          </p>
-        </div>
+      {/* ─── Video Background ─── */}
+      <div className="video-bg">
+        <video
+          ref={videoRef}
+          autoPlay
+          muted
+          loop
+          playsInline
+          className="video-el"
+        >
+          <source src="./bg.mp4" type="video/mp4" />
+          <source src="./bg.webm" type="video/webm" />
+        </video>
+        <div className="video-overlay" />
+        <div className="video-vignette" />
       </div>
 
-      <style>{`
-        @keyframes spin { to { transform: rotate(360deg); } }
+      {/* ─── Floating particles (pure CSS) ─── */}
+      <div className="particles" aria-hidden="true">
+        {Array.from({ length: 18 }).map((_, i) => (
+          <span key={i} className={`particle particle-${i % 6}`} />
+        ))}
+      </div>
+
+      {/* ─── Main centered layout ─── */}
+      <main className="login-main">
+
+        {/* ─── Brand header ─── */}
+        <div className={`brand-header ${mounted ? 'brand-in' : ''}`}>
+          <div className="brand-logo-wrap">
+            <GradCapIcon />
+          </div>
+          <div className="brand-text">
+            <span className="brand-name">Ilmify Edu</span>
+            <span className="brand-tag">pro</span>
+          </div>
+          <div className="brand-divider" />
+          <span className="brand-panel-label">O'qituvchi Paneli</span>
+        </div>
+
+        {/* ─── Card ─── */}
+        <div className={`login-card ${mounted ? 'card-in' : ''}`}>
+          {/* Card top accent line */}
+          <div className="card-accent-line" />
+
+          <div className="card-inner">
+            {/* Logo Area */}
+            <div className="logo-area">
+              <div className="ring">
+                <div className="ring-dash" />
+                <div className="ring-inner">
+                  <GradCapIcon />
+                </div>
+              </div>
+              <div className="sub-badge">
+                <BookIcon />
+                <span>O'qituvchilar platformasi</span>
+              </div>
+            </div>
+
+            <div className="card-heading">
+              <h2 className="card-title">Xush kelibsiz!</h2>
+              <p className="card-subtitle">Kabinetingizga kiring</p>
+            </div>
+
+            {/* ─── Error alert ─── */}
+            {error && (
+              <div className="error-alert">
+                <AlertCircle size={16} className="error-icon" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleLogin} className="login-form" noValidate>
+
+              {/* Phone */}
+              <div className="field-group">
+                <label htmlFor="teacher-phone" className="field-label">
+                  <Phone size={14} />
+                  Telefon Raqami
+                </label>
+                <div className="input-wrap">
+                  <span className="input-prefix-icon">
+                    <Phone size={16} />
+                  </span>
+                  <span className="input-prefix">+998</span>
+                  <input
+                    id="teacher-phone"
+                    type="tel"
+                    inputMode="numeric"
+                    className="teacher-input phone-input"
+                    value={formatDigits(digits)}
+                    onChange={handlePhoneChange}
+                    placeholder="90 123-45-67"
+                    disabled={loading}
+                    autoComplete="tel"
+                    required
+                  />
+                </div>
+                <p className="field-hint">
+                  <CheckCircle size={11} className="hint-icon" />
+                  +998 kodsiz kiriting
+                </p>
+              </div>
+
+              {/* Password */}
+              <div className="field-group">
+                <label htmlFor="teacher-pw" className="field-label">
+                  <Lock size={14} />
+                  Parol
+                </label>
+                <div className="input-wrap">
+                  <Lock size={16} className="input-icon-left" />
+                  <input
+                    id="teacher-pw"
+                    type={showPassword ? 'text' : 'password'}
+                    className="teacher-input password-input"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setError(null);
+                    }}
+                    placeholder="••••••••"
+                    disabled={loading}
+                    autoComplete="current-password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="eye-btn"
+                    onClick={() => setShowPassword(p => !p)}
+                    tabIndex={-1}
+                    aria-label={showPassword ? 'Parolni yashirish' : 'Parolni ko\'rsatish'}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+
+              {/* Remember me */}
+              <div className="remember-row">
+                <button
+                  type="button"
+                  className={`checkbox ${rememberMe ? 'checked' : ''}`}
+                  onClick={() => setRememberMe(p => !p)}
+                  disabled={loading}
+                  aria-checked={rememberMe}
+                  role="checkbox"
+                >
+                  {rememberMe && (
+                    <svg viewBox="0 0 12 12" fill="none" className="check-svg">
+                      <path d="M2 6L5 9L10 3" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                </button>
+                <span className="remember-label" onClick={() => setRememberMe(p => !p)}>
+                  Eslab qolish
+                </span>
+              </div>
+
+              {/* Submit */}
+              <button
+                type="submit"
+                className={`submit-btn ${loading ? 'loading' : ''}`}
+                disabled={loading || digits.length < 9 || !password.trim()}
+              >
+                {loading ? (
+                  <>
+                    <span className="spinner" />
+                    <span>Kirish amalga oshirilmoqda…</span>
+                  </>
+                ) : (
+                  <>
+                    <Shield size={17} />
+                    <span>Tizimga Kirish</span>
+                  </>
+                )}
+              </button>
+
+            </form>
+
+            {/* SSL badge */}
+            <div className="ssl-badge">
+              <Shield size={13} className="ssl-icon" />
+              <span>Xavfsiz ulanish • SSL himoyalangan</span>
+            </div>
+          </div>
+        </div>
+
+        {/* ─── Contact / Support ─── */}
+        <div className={`contact-section ${mounted ? 'contact-in' : ''}`}>
+          <button
+            className="contact-toggle"
+            onClick={() => setShowContact(p => !p)}
+            type="button"
+          >
+            <MessageCircle size={14} />
+            {showContact ? "Yopish" : "Muammo bormi? Biz bilan bog'laning"}
+          </button>
+
+          {showContact && (
+            <div className="contact-panel">
+              <p className="contact-title">Texnik yordam</p>
+              <a href="tel:+998901234567" className="contact-link">
+                <Phone size={14} />
+                +998 90 123 45 67
+              </a>
+              <a href="mailto:support@eduportal.uz" className="contact-link">
+                <Mail size={14} />
+                support@eduportal.uz
+              </a>
+              <a
+                href="https://t.me/bakxriyevvv"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="contact-link"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.562 8.247l-2.04 9.608c-.152.674-.546.84-1.107.523l-3.062-2.256-1.478 1.422c-.163.163-.3.3-.616.3l.22-3.11 5.656-5.11c.246-.22-.054-.34-.38-.12L7.286 14.46l-3.026-.944c-.658-.207-.672-.659.137-.977l11.82-4.559c.548-.198 1.027.133.845.977l-.5.29z" />
+                </svg>
+                @bakxriyevvv
+              </a>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <p className={`footer-note ${mounted ? 'footer-in' : ''}`}>
+          © 2026 IlmifyEdu. Barcha huquqlar himoyalangan. • v1.0
+        </p>
+
+      </main>
+
+      {/* ─── Deaktivatsiya modalkasi ─── */}
+      <Dialog open={showDeactivationModal} onOpenChange={setShowDeactivationModal}>
+        <DialogContent className="max-w-sm bg-white rounded-xl shadow-2xl border-0">
+          <DialogHeader>
+            <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Ban className="h-8 w-8 text-red-600" />
+            </div>
+            <DialogTitle className="text-xl font-bold text-gray-900 text-center">
+              Akkauntingiz aktiv holatida emas
+            </DialogTitle>
+            <DialogDescription className="text-gray-600 text-center">
+              Sizning akkauntingiz vaqtincha bloklangan. Buning sabablari:
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 px-2">
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
+              <p className="font-medium">Sinov muddati tugagan</p>
+              <p className="text-xs mt-1">7 kunlik BETA rejimi tugagan bo'lishi mumkin</p>
+            </div>
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
+              <p className="font-medium">Tarif muddati tugagan</p>
+              <p className="text-xs mt-1">Tanlangan tarifning amal qilish muddati tugagan</p>
+            </div>
+            <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 text-sm text-purple-800">
+              <p className="font-medium">Yechim</p>
+              <p className="text-xs mt-1">Iltimos, Admin bilan bog'lanib, tarifni yangilang yoki muddatni uzaytiring</p>
+            </div>
+          </div>
+          <div className="flex justify-center pt-2">
+            <button
+              onClick={() => setShowDeactivationModal(false)}
+              className="px-6 py-2.5 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors font-medium text-sm"
+            >
+              Tushunarli
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ─── Global CSS ─── */}
+      <style jsx global>{`
+        /* ── Google Fonts ── */
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@300;400;600;700&display=swap');
+
+        /* ── Reset & base ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        .teacher-login-root {
+          min-height: 100vh;
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-family: 'Plus Jakarta Sans', sans-serif;
+          position: relative;
+          overflow: hidden;
+          background: #050a14;
+        }
+
+        /* ── Video Background ── */
+        .video-bg {
+          position: fixed;
+          inset: 0;
+          z-index: 0;
+          overflow: hidden;
+        }
+        .video-el {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          object-position: center;
+          filter: saturate(0.7) brightness(0.55);
+        }
+        .video-overlay {
+          position: absolute;
+          inset: 0;
+          background: rgba(4, 8, 20, 0.65);
+          backdrop-filter: brightness(0.85);
+        }
+        .video-vignette {
+          position: absolute;
+          inset: 0;
+          background: radial-gradient(ellipse at center, transparent 40%, rgba(4, 8, 20, 0.8) 100%);
+        }
+
+        /* ── Particles ── */
+        .particles {
+          position: fixed;
+          inset: 0;
+          z-index: 1;
+          pointer-events: none;
+          overflow: hidden;
+        }
+        .particle {
+          position: absolute;
+          border-radius: 50%;
+          background: rgba(110, 231, 247, 0.12);
+          animation: floatUp linear infinite;
+        }
+        .particle-0 { width:4px;height:4px; left:8%;  animation-duration:18s; animation-delay:0s; }
+        .particle-1 { width:6px;height:6px; left:17%; animation-duration:24s; animation-delay:3s; }
+        .particle-2 { width:3px;height:3px; left:33%; animation-duration:20s; animation-delay:7s; }
+        .particle-3 { width:5px;height:5px; left:52%; animation-duration:22s; animation-delay:1s; }
+        .particle-4 { width:7px;height:7px; left:68%; animation-duration:19s; animation-delay:5s; }
+        .particle-5 { width:4px;height:4px; left:82%; animation-duration:26s; animation-delay:9s; }
+        @keyframes floatUp {
+          from { transform: translateY(110vh) rotate(0deg); opacity:0; }
+          10% { opacity:1; }
+          90% { opacity:0.6; }
+          to   { transform: translateY(-10vh) rotate(360deg); opacity:0; }
+        }
+
+        /* ── Main layout ── */
+        .login-main {
+          position: relative;
+          z-index: 10;
+          width: 100%;
+          max-width: 460px;
+          padding: 24px 16px 32px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 20px;
+        }
+
+        /* ── Brand ── */
+        .brand-header {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          opacity: 0;
+          transform: translateY(-24px);
+          transition: opacity 0.6s ease, transform 0.6s ease;
+        }
+        .brand-header.brand-in { opacity: 1; transform: translateY(0); }
+
+        .brand-logo-wrap {
+          background: rgba(255,255,255,0.07);
+          border: 1px solid rgba(110,231,247,0.22);
+          border-radius: 14px;
+          padding: 10px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          backdrop-filter: blur(8px);
+          box-shadow: 0 0 20px rgba(110,231,247,0.12);
+          transition: transform 0.3s ease, box-shadow 0.3s ease;
+          color: #6EE7F7;
+        }
+        .brand-logo-wrap:hover {
+          transform: scale(1.07) rotate(-2deg);
+          box-shadow: 0 0 32px rgba(110,231,247,0.25);
+        }
+        .brand-text {
+          display: flex;
+          align-items: baseline;
+          gap: 3px;
+        }
+        .brand-name {
+          font-family: 'Sora', sans-serif;
+          font-size: 28px;
+          font-weight: 700;
+          color: #fff;
+          letter-spacing: -0.5px;
+        }
+        .brand-tag {
+          font-family: 'Sora', sans-serif;
+          font-size: 14px;
+          font-weight: 600;
+          color: #6EE7F7;
+          background: rgba(110,231,247,0.12);
+          border: 1px solid rgba(110,231,247,0.28);
+          border-radius: 6px;
+          padding: 1px 7px;
+          letter-spacing: 0.5px;
+          text-transform: lowercase;
+          margin-bottom: 2px;
+        }
+        .brand-divider {
+          width: 1px;
+          height: 28px;
+          background: rgba(255,255,255,0.2);
+          margin: 0 4px;
+        }
+        .brand-panel-label {
+          font-size: 12px;
+          font-weight: 500;
+          color: rgba(255,255,255,0.55);
+          letter-spacing: 0.8px;
+          text-transform: uppercase;
+          white-space: nowrap;
+        }
+
+        /* ── Card ── */
+        .login-card {
+          width: 100%;
+          background: rgba(10, 18, 38, 0.72);
+          border: 1px solid rgba(110,231,247,0.15);
+          border-radius: 24px;
+          backdrop-filter: blur(24px) saturate(1.4);
+          box-shadow:
+            0 8px 48px rgba(0,0,0,0.55),
+            0 1px 0 rgba(255,255,255,0.04) inset,
+            0 0 60px rgba(59,130,246,0.08);
+          overflow: hidden;
+          opacity: 0;
+          transform: translateY(32px) scale(0.97);
+          transition: opacity 0.7s cubic-bezier(0.22,1,0.36,1),
+                      transform 0.7s cubic-bezier(0.22,1,0.36,1);
+          position: relative;
+        }
+        .login-card.card-in { opacity: 1; transform: translateY(0) scale(1); }
+        .login-card:hover {
+          border-color: rgba(110,231,247,0.28);
+          box-shadow: 0 12px 60px rgba(0,0,0,0.6), 0 0 80px rgba(59,130,246,0.13);
+        }
+
+        /* Top accent gradient line */
+        .card-accent-line {
+          height: 3px;
+          background: linear-gradient(90deg, transparent, #6EE7F7, #3B82F6, #6EE7F7, transparent);
+          background-size: 200% 100%;
+          animation: accentSlide 4s linear infinite;
+        }
+        @keyframes accentSlide {
+          0% { background-position: 200% 0; }
+          100% { background-position: -200% 0; }
+        }
+
+        .card-inner { padding: 36px 36px 32px; }
+
+        @media (max-width: 480px) {
+          .card-inner { padding: 28px 22px 24px; }
+        }
+
+        /* Logo Area */
+        .logo-area {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 12px;
+          margin-bottom: 24px;
+        }
+
+        .ring {
+          width: 66px;
+          height: 66px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, rgba(99,102,241,.22), rgba(59,130,246,.22));
+          border: 1px solid rgba(99,102,241,.35);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          position: relative;
+        }
+
+        .ring-dash {
+          position: absolute;
+          inset: -4px;
+          border-radius: 50%;
+          border: 1px dashed rgba(99,102,241,.2);
+          animation: orbit 20s linear infinite;
+        }
+
+        .ring-inner {
+          width: 50px;
+          height: 50px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #6366f1, #3b82f6);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: #fff;
+          box-shadow: 0 0 22px rgba(99,102,241,.45);
+        }
+
+        .sub-badge {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          font-size: 11px;
+          color: #64748b;
+          background: rgba(99,102,241,.1);
+          border: 1px solid rgba(99,102,241,.15);
+          border-radius: 20px;
+          padding: 3px 12px;
+        }
+
         @keyframes orbit { to { transform: rotate(360deg); } }
+
+        .card-heading { margin-bottom: 28px; }
+        .card-title {
+          font-family: 'Sora', sans-serif;
+          font-size: 22px;
+          font-weight: 700;
+          color: #fff;
+          margin-bottom: 6px;
+          letter-spacing: -0.3px;
+        }
+        .card-subtitle {
+          font-size: 13.5px;
+          color: rgba(255,255,255,0.45);
+          font-weight: 400;
+        }
+
+        /* ── Error alert ── */
+        .error-alert {
+          display: flex;
+          align-items: flex-start;
+          gap: 10px;
+          padding: 12px 16px;
+          background: rgba(239,68,68,0.12);
+          border: 1px solid rgba(239,68,68,0.35);
+          border-radius: 12px;
+          color: #fca5a5;
+          font-size: 13px;
+          margin-bottom: 20px;
+          animation: shake 0.4s ease;
+        }
+        .error-icon { flex-shrink: 0; margin-top: 1px; }
+        @keyframes shake {
+          0%,100% { transform: translateX(0); }
+          20%,60% { transform: translateX(-5px); }
+          40%,80% { transform: translateX(5px); }
+        }
+
+        /* ── Form ── */
+        .login-form { display: flex; flex-direction: column; gap: 20px; }
+
+        .field-group { display: flex; flex-direction: column; gap: 7px; }
+        .field-label {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 12.5px;
+          font-weight: 600;
+          color: rgba(255,255,255,0.6);
+          letter-spacing: 0.3px;
+          text-transform: uppercase;
+        }
+
+        .input-wrap { position: relative; }
+
+        .teacher-input {
+          width: 100%;
+          height: 52px;
+          background: rgba(255,255,255,0.06);
+          border: 1.5px solid rgba(255,255,255,0.1);
+          border-radius: 12px;
+          color: #fff;
+          font-size: 15px;
+          font-family: 'Plus Jakarta Sans', sans-serif;
+          font-weight: 500;
+          outline: none;
+          transition: border-color 0.25s, background 0.25s, box-shadow 0.25s;
+          appearance: none;
+        }
+        .teacher-input::placeholder { color: rgba(255,255,255,0.25); }
+        .teacher-input:focus {
+          border-color: #6EE7F7;
+          background: rgba(110,231,247,0.06);
+          box-shadow: 0 0 0 3px rgba(110,231,247,0.12);
+        }
+        .teacher-input:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* Phone input — prefix + icon */
+        .input-prefix-icon {
+          position: absolute;
+          left: 12px;
+          top: 50%;
+          transform: translateY(-50%);
+          color: rgba(255,255,255,0.35);
+          pointer-events: none;
+          z-index: 2;
+          display: flex;
+          align-items: center;
+        }
+
+        .input-prefix {
+          position: absolute;
+          left: 40px;
+          top: 50%;
+          transform: translateY(-50%);
+          font-size: 14px;
+          font-weight: 600;
+          color: #6EE7F7;
+          pointer-events: none;
+          z-index: 2;
+        }
+        .phone-input { padding: 0 16px 0 80px; }
+
+        /* Password input */
+        .input-icon-left {
+          position: absolute;
+          left: 16px;
+          top: 50%;
+          transform: translateY(-50%);
+          color: rgba(255,255,255,0.3);
+          pointer-events: none;
+        }
+        .password-input { padding: 0 48px 0 46px; }
+
+        .eye-btn {
+          position: absolute;
+          right: 14px;
+          top: 50%;
+          transform: translateY(-50%);
+          background: none;
+          border: none;
+          cursor: pointer;
+          color: rgba(255,255,255,0.35);
+          padding: 4px;
+          border-radius: 6px;
+          transition: color 0.2s;
+          display: flex;
+          align-items: center;
+        }
+        .eye-btn:hover { color: #6EE7F7; }
+
+        .field-hint {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          font-size: 11px;
+          color: rgba(255,255,255,0.3);
+        }
+        .hint-icon { color: #34d399; flex-shrink: 0; }
+
+        /* ── Remember me ── */
+        .remember-row {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin-top: -4px;
+        }
+        .checkbox {
+          width: 22px;
+          height: 22px;
+          border-radius: 7px;
+          border: 1.5px solid rgba(255,255,255,0.2);
+          background: rgba(255,255,255,0.05);
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: background 0.2s, border-color 0.2s;
+          flex-shrink: 0;
+        }
+        .checkbox.checked {
+          background: linear-gradient(135deg, #6EE7F7, #3B82F6);
+          border-color: transparent;
+        }
+        .check-svg { width: 12px; height: 12px; }
+        .remember-label {
+          font-size: 13px;
+          color: rgba(255,255,255,0.55);
+          cursor: pointer;
+          user-select: none;
+        }
+
+        /* ── Submit button ── */
+        .submit-btn {
+          width: 100%;
+          height: 54px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          background: linear-gradient(135deg, #6EE7F7 0%, #3B82F6 60%, #2563EB 100%);
+          color: #fff;
+          font-family: 'Sora', sans-serif;
+          font-size: 15px;
+          font-weight: 700;
+          letter-spacing: 0.3px;
+          border: none;
+          border-radius: 14px;
+          cursor: pointer;
+          position: relative;
+          overflow: hidden;
+          transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+          box-shadow: 0 4px 24px rgba(59,130,246,0.4);
+          margin-top: 4px;
+        }
+        .submit-btn::before {
+          content: '';
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(135deg, rgba(255,255,255,0.18), transparent);
+          opacity: 0;
+          transition: opacity 0.3s;
+        }
+        .submit-btn:hover:not(:disabled)::before { opacity: 1; }
+        .submit-btn:hover:not(:disabled) {
+          transform: translateY(-2px);
+          box-shadow: 0 8px 32px rgba(59,130,246,0.55);
+        }
+        .submit-btn:active:not(:disabled) { transform: translateY(0); }
+        .submit-btn:disabled {
+          opacity: 0.45;
+          cursor: not-allowed;
+          box-shadow: none;
+        }
+        .submit-btn.loading { cursor: wait; }
+
+        /* Spinner */
+        .spinner {
+          width: 18px; height: 18px;
+          border-radius: 50%;
+          border: 2.5px solid rgba(255,255,255,0.3);
+          border-top-color: #fff;
+          animation: spin 0.7s linear infinite;
+          flex-shrink: 0;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── SSL badge ── */
+        .ssl-badge {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          margin-top: 20px;
+          font-size: 12px;
+          color: rgba(255,255,255,0.3);
+          background: rgba(255,255,255,0.04);
+          border: 1px solid rgba(255,255,255,0.07);
+          border-radius: 100px;
+          padding: 7px 18px;
+        }
+        .ssl-icon { color: #34d399; }
+
+        /* ── Contact section ── */
+        .contact-section {
+          width: 100%;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 0;
+          opacity: 0;
+          transition: opacity 0.7s ease 0.5s;
+        }
+        .contact-section.contact-in { opacity: 1; }
+
+        .contact-toggle {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          background: none;
+          border: none;
+          cursor: pointer;
+          font-size: 13px;
+          color: rgba(255,255,255,0.38);
+          font-family: 'Plus Jakarta Sans', sans-serif;
+          font-weight: 500;
+          padding: 6px 12px;
+          border-radius: 8px;
+          transition: color 0.2s, background 0.2s;
+        }
+        .contact-toggle:hover {
+          color: #6EE7F7;
+          background: rgba(110,231,247,0.06);
+        }
+
+        .contact-panel {
+          width: 100%;
+          margin-top: 12px;
+          background: rgba(10,18,38,0.7);
+          border: 1px solid rgba(110,231,247,0.14);
+          border-radius: 16px;
+          padding: 20px 24px;
+          backdrop-filter: blur(16px);
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          animation: slideDown 0.3s ease;
+        }
+        @keyframes slideDown {
+          from { opacity:0; transform:translateY(-8px); }
+          to   { opacity:1; transform:translateY(0); }
+        }
+        .contact-title {
+          font-size: 12px;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.8px;
+          color: rgba(255,255,255,0.35);
+          margin-bottom: 2px;
+        }
+        .contact-link {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          font-size: 14px;
+          font-weight: 500;
+          color: rgba(255,255,255,0.6);
+          text-decoration: none;
+          padding: 8px 12px;
+          border-radius: 10px;
+          transition: background 0.2s, color 0.2s;
+          border: 1px solid transparent;
+        }
+        .contact-link:hover {
+          background: rgba(110,231,247,0.08);
+          color: #6EE7F7;
+          border-color: rgba(110,231,247,0.18);
+        }
+
+        /* ── Footer ── */
+        .footer-note {
+          font-size: 11.5px;
+          color: rgba(255,255,255,0.22);
+          text-align: center;
+          opacity: 0;
+          transition: opacity 0.8s ease 0.7s;
+        }
+        .footer-note.footer-in { opacity: 1; }
+
+        /* ── Responsive ── */
+        @media (max-width: 480px) {
+          .login-main {
+            max-width: 100%;
+            padding: 20px 12px 28px;
+            gap: 16px;
+          }
+          .card-title { font-size: 20px; }
+          .brand-name { font-size: 24px; }
+        }
+
+        /* ── Scrollbar ── */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: #0a0f1a; }
+        ::-webkit-scrollbar-thumb {
+          background: linear-gradient(#6EE7F7, #3B82F6);
+          border-radius: 10px;
+        }
       `}</style>
     </div>
-  )
-}
-
-const styles: Record<string, React.CSSProperties> = {
-  root: {
-    minHeight: "100svh",
-    background: "#0a0f1e",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: "1.5rem",
-    position: "relative",
-    overflow: "hidden",
-    fontFamily: "'Segoe UI', 'SF Pro Display', system-ui, sans-serif",
-  },
-  orb1: {
-    position: "absolute",
-    width: 480,
-    height: 480,
-    borderRadius: "50%",
-    background: "radial-gradient(circle, #3b82f6, transparent 70%)",
-    filter: "blur(80px)",
-    opacity: 0.16,
-    top: -160,
-    left: -100,
-    pointerEvents: "none",
-  },
-  orb2: {
-    position: "absolute",
-    width: 360,
-    height: 360,
-    borderRadius: "50%",
-    background: "radial-gradient(circle, #6366f1, transparent 70%)",
-    filter: "blur(80px)",
-    opacity: 0.16,
-    bottom: -100,
-    right: -80,
-    pointerEvents: "none",
-  },
-  grid: {
-    position: "absolute",
-    inset: 0,
-    backgroundImage: "linear-gradient(rgba(99,102,241,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(99,102,241,.06) 1px, transparent 1px)",
-    backgroundSize: "48px 48px",
-    pointerEvents: "none",
-  },
-  card: {
-    width: "100%",
-    maxWidth: 400,
-    background: "rgba(15,23,42,.92)",
-    border: "1px solid rgba(148,163,184,.13)",
-    borderRadius: 24,
-    boxShadow: "0 24px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(99,102,241,.07)",
-    position: "relative",
-    overflow: "hidden",
-  },
-  accentBar: {
-    height: 3,
-    background: "linear-gradient(90deg, #6366f1, #3b82f6, #0ea5e9)",
-  },
-  inner: {
-    padding: "1.75rem 1.75rem 1.5rem",
-  },
-  logoArea: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    gap: 9,
-    marginBottom: "1.5rem",
-  },
-  ring: {
-    width: 66,
-    height: 66,
-    borderRadius: "50%",
-    background: "linear-gradient(135deg, rgba(99,102,241,.22), rgba(59,130,246,.22))",
-    border: "1px solid rgba(99,102,241,.35)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    position: "relative",
-  },
-  ringDash: {
-    position: "absolute",
-    inset: -4,
-    borderRadius: "50%",
-    border: "1px dashed rgba(99,102,241,.2)",
-    animation: "orbit 20s linear infinite",
-  },
-  ringInner: {
-    width: 50,
-    height: 50,
-    borderRadius: "50%",
-    background: "linear-gradient(135deg, #6366f1, #3b82f6)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#fff",
-    boxShadow: "0 0 22px rgba(99,102,241,.45)",
-  },
-  brand: {
-    fontSize: 20,
-    fontWeight: 800,
-    letterSpacing: -0.4,
-    color: "#f1f5f9",
-  },
-  brandDot: { color: "#6366f1" },
-  subBadge: {
-    display: "flex",
-    alignItems: "center",
-    gap: 5,
-    fontSize: 11,
-    color: "#64748b",
-    background: "rgba(99,102,241,.1)",
-    border: "1px solid rgba(99,102,241,.15)",
-    borderRadius: 20,
-    padding: "3px 12px",
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: 700,
-    color: "#f1f5f9",
-    textAlign: "center",
-    letterSpacing: -0.3,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: "#64748b",
-    textAlign: "center",
-    marginTop: 3,
-    marginBottom: "1.25rem",
-  },
-  form: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.9rem",
-  },
-  fieldGroup: {
-    display: "flex",
-    flexDirection: "column",
-    gap: 5,
-  },
-  fieldLabel: {
-    fontSize: 11,
-    fontWeight: 600,
-    color: "#94a3b8",
-    textTransform: "uppercase",
-    letterSpacing: "0.6px",
-  },
-  fieldWrap: {
-    position: "relative",
-    display: "flex",
-    alignItems: "center",
-  },
-  // Left icon — absolutely positioned, vertically centered, does NOT overlap prefix pill
-  leftIcon: {
-    position: "absolute",
-    left: 12,
-    top: "50%",
-    transform: "translateY(-50%)",
-    display: "flex",
-    alignItems: "center",
-    pointerEvents: "none",
-    zIndex: 2,
-    transition: "color .2s",
-  },
-  // Prefix pill sits right after the left icon
-  prefixPill: {
-    position: "absolute",
-    left: 36,
-    top: "50%",
-    transform: "translateY(-50%)",
-    display: "flex",
-    alignItems: "center",
-    gap: 4,
-    background: "rgba(99,102,241,.12)",
-    borderRight: "1px solid rgba(99,102,241,.2)",
-    borderRadius: "6px 0 0 6px",
-    padding: "0 8px 0 6px",
-    height: 28,
-    zIndex: 2,
-    pointerEvents: "none",
-  },
-  flag: { fontSize: 14, lineHeight: 1 },
-  prefixCode: {
-    fontSize: 13,
-    fontWeight: 600,
-    color: "#818cf8",
-    letterSpacing: 0.2,
-  },
-  input: {
-    width: "100%",
-    height: 46,
-    borderRadius: 12,
-    border: "1px solid rgba(148,163,184,.13)",
-    background: "rgba(22,33,55,.7)",
-    color: "#f1f5f9",
-    fontSize: 14.5,
-    paddingRight: 42,
-    outline: "none",
-    transition: "border-color .2s, box-shadow .2s, background .2s",
-    fontFamily: "inherit",
-  },
-  eyeBtn: {
-    position: "absolute",
-    right: 11,
-    top: "50%",
-    transform: "translateY(-50%)",
-    background: "none",
-    border: "none",
-    cursor: "pointer",
-    color: "#475569",
-    display: "flex",
-    alignItems: "center",
-    padding: 4,
-    borderRadius: 6,
-    transition: "color .2s",
-    zIndex: 2,
-  },
-  submitBtn: {
-    marginTop: "0.3rem",
-    width: "100%",
-    height: 48,
-    borderRadius: 12,
-    border: "none",
-    background: "linear-gradient(135deg, #6366f1, #3b82f6)",
-    color: "#fff",
-    fontSize: 15,
-    fontWeight: 700,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    boxShadow: "0 4px 24px rgba(99,102,241,.35)",
-    fontFamily: "inherit",
-    position: "relative",
-    overflow: "hidden",
-    transition: "transform .15s, box-shadow .2s, opacity .2s",
-  },
-  spinner: {
-    display: "inline-block",
-    width: 20,
-    height: 20,
-    border: "2px solid rgba(255,255,255,.3)",
-    borderTopColor: "#fff",
-    borderRadius: "50%",
-    animation: "spin .7s linear infinite",
-  },
-  footer: {
-    textAlign: "center",
-    fontSize: 12.5,
-    color: "#475569",
-    marginTop: "1.1rem",
-  },
-  footerLink: {
-    color: "#818cf8",
-    textDecoration: "none",
-    fontWeight: 600,
-  },
+  );
 }
