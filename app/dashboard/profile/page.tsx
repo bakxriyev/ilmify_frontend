@@ -25,6 +25,7 @@ export default function ProfilePage() {
   const { user, isTeacher, isStudent, isParent } = useAuth()
   const [profileData, setProfileData] = useState<any>(null)
   const [teacherGroups, setTeacherGroups] = useState<TeacherGroup[]>([])
+  const [teacherSalary, setTeacherSalary] = useState<any>(null)
   const [children, setChildren] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -57,8 +58,10 @@ export default function ProfilePage() {
       setLoading(true)
       try {
         if (isTeacher) {
-          const [groupsData] = await Promise.all([
+          const now = new Date()
+          const [groupsData, salaryData] = await Promise.all([
             api.getTeacherGroups(Number(user.id)),
+            api.getTeacherMonthlySalary(Number(user.id), now.getMonth() + 1, now.getFullYear()),
           ])
           setProfileData({
             ...user,
@@ -66,6 +69,7 @@ export default function ProfilePage() {
             gmail: (user as any).gmail,
           })
           setTeacherGroups([...(groupsData.main_groups || []), ...(groupsData.support_groups || [])])
+          setTeacherSalary(salaryData)
           if ((user as any).photo) {
             setPhotoPreview(getPhotoUrl((user as any).photo))
           }
@@ -188,7 +192,8 @@ export default function ProfilePage() {
 
   // Teacher specific
   const totalStudents = teacherGroups.reduce((s, g) => s + (g.student_count || 0), 0)
-  const totalIncome = teacherGroups.reduce((s, g) => s + ((g.kp || 0) * (g.student_count || 0)), 0)
+  const totalIncome = teacherSalary?.salary || 0
+  const commissionPercentage = teacherSalary?.percentage || 0
 
   // Parent specific
   const childrenCount = children?.length || 0
@@ -329,7 +334,7 @@ export default function ProfilePage() {
                     </div>
                     <div>
                       <p className="text-xl font-bold">{totalIncome.toLocaleString()}</p>
-                      <p className="text-xs text-white/80">Oylik daromad</p>
+                      <p className="text-xs text-white/80">Oylik daromad {commissionPercentage > 0 ? `(${commissionPercentage}%)` : ''}</p>
                     </div>
                   </CardContent>
                 </Card>
@@ -393,7 +398,8 @@ export default function ProfilePage() {
                   <CardContent className="p-4 space-y-3">
                     {teacherGroups.map((g) => {
                       const isMain = String(g.teacher_id) === String(user?.id)
-                      const income = (g.kp || 0) * (g.student_count || 0)
+                      const groupSalaryData = teacherSalary?.groups?.find((sg: any) => Number(sg.group_id) === Number(g.id))
+                      const groupIncome = groupSalaryData?.total || 0
                       return (
                         <Link href={`/dashboard/marks?groupId=${g.id}`} key={g.id}>
                           <div className={`flex items-center justify-between p-3 rounded-xl border transition-all hover:shadow-md cursor-pointer ${isMain ? 'border-blue-200 bg-blue-50/50' : 'border-gray-200 bg-gray-50/50'}`}>
@@ -407,8 +413,8 @@ export default function ProfilePage() {
                               </div>
                             </div>
                             <div className="text-right">
-                              <p className="text-sm font-semibold text-emerald-600">{income.toLocaleString()} so'm</p>
-                              <p className="text-xs text-gray-400">{g.kp ? `${Number(g.kp).toLocaleString()} so'm/kp` : '-'}</p>
+                              <p className="text-sm font-semibold text-emerald-600">{groupIncome.toLocaleString()} so'm</p>
+                              <p className="text-xs text-gray-400">{g.monthly_price ? `${Number(g.monthly_price).toLocaleString()} so'm/oy` : '-'}</p>
                             </div>
                           </div>
                         </Link>

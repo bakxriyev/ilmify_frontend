@@ -1120,11 +1120,13 @@ export default function MarksPage() {
                       ))}
                     </div>
                   )}
-                  {studentPayments && studentPayments.length > 0 && (
+                  {(() => {
+                    const paidPayments = (studentPayments || []).filter((p: any) => p.status === 'paid' || p.status === 'partial')
+                    return paidPayments.length > 0 ? (
                     <div>
                       <h4 className="text-xs font-semibold text-gray-700 mb-2">To'lov tarixi</h4>
                       <div className="space-y-1 max-h-40 overflow-y-auto">
-                        {studentPayments.map((p: any) => (
+                        {paidPayments.map((p: any) => (
                           <div key={p.id} className="flex justify-between items-center p-2 bg-green-50 rounded-lg border border-green-100 text-xs">
                             <div>
                               <span className="font-medium text-gray-800">{monthNames[(p.month || 1) - 1]} {p.year}</span>
@@ -1140,7 +1142,8 @@ export default function MarksPage() {
                         ))}
                       </div>
                     </div>
-                  )}
+                    ) : null
+                  })()}
                 </>
               )}
             </div>

@@ -37,6 +37,7 @@ export default function DashboardPage() {
   const [teacherGroups, setTeacherGroups] = useState<any[]>([])
   const [isTeacherGroupsLoading, setIsTeacherGroupsLoading] = useState(true)
   const [teacherStats, setTeacherStats] = useState<{ groups: number; students: number } | null>(null)
+  const [teacherSalary, setTeacherSalary] = useState<any>(null)
 
   // Parent data
   const [parentChildren, setParentChildren] = useState<Student[]>([])
@@ -98,6 +99,9 @@ export default function DashboardPage() {
         groups: groupsData.total_groups,
         students: totalStudents,
       })
+      const now = new Date()
+      const salaryData = await api.getTeacherMonthlySalary(Number(user.id), now.getMonth() + 1, now.getFullYear())
+      setTeacherSalary(salaryData)
     } catch (err) {
       console.error("Teacher data load error:", err)
     } finally {
@@ -624,7 +628,8 @@ export default function DashboardPage() {
 
   // ===================== TEACHER DASHBOARD =====================
   if (isTeacher) {
-    const totalMonthlyIncome = teacherGroups.reduce((s: number, g: any) => s + ((g.kp || 0) * (g.student_count || 0)), 0)
+    const totalMonthlyIncome = teacherSalary?.salary || 0
+    const commissionPercentage = teacherSalary?.percentage || 0
     return (
       <div className="p-4 md:p-6 bg-gray-50 min-h-screen space-y-6">
         <div className="flex items-center justify-between flex-wrap gap-3">
@@ -666,7 +671,7 @@ export default function DashboardPage() {
               </div>
               <div>
                 <p className="text-2xl font-bold">{totalMonthlyIncome.toLocaleString()} so'm</p>
-                <p className="text-sm text-white/80">Oylik daromad</p>
+                <p className="text-sm text-white/80">Oylik daromad {commissionPercentage > 0 ? `(${commissionPercentage}%)` : ''}</p>
               </div>
             </CardContent>
           </Card>
@@ -703,7 +708,8 @@ export default function DashboardPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {teacherGroups.map((group) => {
                 const isMain = group.teacher_id === user?.id
-                const income = (group.kp || 0) * (group.student_count || 0)
+                const groupSalaryData = teacherSalary?.groups?.find((g: any) => Number(g.group_id) === Number(group.id))
+                const groupIncome = groupSalaryData?.total || 0
                 return (
                   <Link href={`/dashboard/marks?groupId=${group.id}`} key={group.id}>
                     <Card className={`hover:shadow-xl transition-all duration-200 cursor-pointer border-0 shadow-md overflow-hidden group ${isMain ? 'ring-1 ring-blue-200' : 'ring-1 ring-gray-200'}`}>
@@ -731,15 +737,15 @@ export default function DashboardPage() {
                             <Users className="h-3.5 w-3.5" />
                             <span>{group.student_count || 0} oquvchi</span>
                           </div>
-                          {group.kp ? (
-                            <div className="flex items-center gap-1.5 text-emerald-600 font-medium">
+                          {group.monthly_price ? (
+                            <div className="flex items-center gap-1.5 text-gray-500">
                               <Wallet className="h-3.5 w-3.5" />
-                              <span>{Number(group.kp).toLocaleString()} so'm</span>
+                              <span>{Number(group.monthly_price).toLocaleString()} so'm/oy</span>
                             </div>
                           ) : null}
-                          <div className="flex items-center gap-1.5 text-gray-500">
+                          <div className="flex items-center gap-1.5 text-emerald-600 font-medium">
                             <TrendingUp className="h-3.5 w-3.5" />
-                            <span>{income.toLocaleString()} so'm/oy</span>
+                            <span>{groupIncome.toLocaleString()} so'm</span>
                           </div>
                         </div>
                       </CardContent>

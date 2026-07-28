@@ -133,14 +133,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (role !== 'student') return true; // teacher uchun device tekshirilmaydi
     try {
       const currentDeviceId = localStorage.getItem('deviceId');
-      if (!currentDeviceId) return false;
+      if (!currentDeviceId) return true;
 
       const userDevices = await api.getUserDevices(userId);
       const currentDevice = userDevices.data.find((d: any) => d.device_id === currentDeviceId);
-      return currentDevice ? currentDevice.is_active : false;
+      return currentDevice ? currentDevice.is_active : true;
     } catch (error) {
       console.error('Error checking device:', error);
-      return false;
+      return true;
     }
   };
 

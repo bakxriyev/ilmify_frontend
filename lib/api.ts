@@ -1022,6 +1022,40 @@ class ApiService {
     return response.json();
   }
 
+  async getTeacherMonthlySalary(teacherId: number, month: number, year: number): Promise<any> {
+    const response = await fetch(`${API_URL}/teacher-commissions/salaries?month=${month}&year=${year}&teacher_id=${teacherId}`, {
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) return null;
+    return response.json();
+  }
+
+  async getSalaryVisibility(): Promise<{ salary_visible: boolean }> {
+    let centerId: number | undefined;
+    try {
+      const userRaw = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
+      if (userRaw) {
+        const userData = JSON.parse(userRaw);
+        centerId = userData.center_id || userData.center?.id;
+      }
+    } catch {}
+    const headers = this.getHeaders();
+    if (centerId) headers['x-center-id'] = String(centerId);
+    const response = await fetch(`${API_URL}/education-centers/settings/salary-visibility`, {
+      headers,
+    });
+    if (!response.ok) return { salary_visible: true };
+    return response.json();
+  }
+
+  async getTeacherMonthlySalaries(month: number, year: number): Promise<any[]> {
+    const response = await fetch(`${API_URL}/teacher-commissions/salaries?month=${month}&year=${year}`, {
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) return [];
+    return response.json();
+  }
+
   async getMonthlyAttendanceGrid(groupId: string, year: number, month: number): Promise<MonthlyAttendanceResponse> {
     const response = await fetch(`${API_URL}/attendances/group/${groupId}/monthly?year=${year}&month=${month}`, {
       headers: this.getHeaders(),
