@@ -1135,7 +1135,7 @@ export default function MarksPage() {
                             <div className="flex items-center gap-2">
                               <span className="font-bold text-green-700">{Math.floor(p.amount).toLocaleString()} so'm</span>
                               <Badge className="bg-green-100 text-green-700 border-green-200 text-[9px]">
-                                {p.payment_type === 'naqt' ? 'Naqt' : p.payment_type === 'karta' ? 'Karta' : p.payment_type === 'click' ? 'Click' : p.payment_type || 'Naqt'}
+                                {p.payment_type === 'naqt' ? 'Naqd' : p.payment_type === 'karta' ? 'Karta' : p.payment_type === 'click' ? 'Click' : p.payment_type || 'Naqd'}
                               </Badge>
                             </div>
                           </div>
