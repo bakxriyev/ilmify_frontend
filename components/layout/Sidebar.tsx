@@ -3,7 +3,9 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useState, useEffect } from "react"
-import { Home, BookOpen, Award, TrendingUp, Plus, User, LogOut, ShoppingBag, MessageSquare, Users, School, Heart, Building, Wallet, MapPin, DollarSign } from "lucide-react"
+import { MobileBar, PARENT_PRIMARY, STUDENT_PRIMARY, TEACHER_PRIMARY } from "./MobileBar"
+import { Home, BookOpen, Award, TrendingUp, Plus, User, LogOut, ShoppingBag, MessageSquare, Users, School, Heart, Building, Wallet, MapPin, DollarSign, Layers3, NotebookPen, Table2, Coins } from "lucide-react"
+import { useFeatures } from "@/lib/lms"
 import { Logo } from "@/components/ui/Logo"
 import { useAuth } from "@/contexts/AuthContext"
 import { Button } from "@/components/ui/button"
@@ -99,10 +101,20 @@ export function Sidebar() {
     loadCenter()
   }, [])
 
+  const features = useFeatures()
+  // Sections the super admin switches on per center.
+  const learn: typeof baseMenuItems = []
+  if (features?.homework_mode === 'units' && !isTeacher) learn.push({ icon: Layers3, label: "Darslar", href: "/dashboard/units" })
+  if (features?.homework_mode === 'simple') learn.push({ icon: NotebookPen, label: "Uy vazifasi", href: "/dashboard/homework" })
+  if (features && features.homework_mode !== 'off') learn.push({ icon: Table2, label: "Jurnal", href: "/dashboard/journal" })
+  if (features?.coins && !isTeacher) learn.push({ icon: Coins, label: "Coin", href: "/dashboard/market" })
+  // The journal shows attendance and marks together, so the old marks page is not listed next to it.
+  const hasJournal = !!features && features.homework_mode !== 'off' 
+
   let menuItems = [...baseMenuItems]
-  if (isStudent) menuItems = [...baseMenuItems, ...studentItems]
-  else if (isTeacher) menuItems = [...baseMenuItems.filter(i => i.href !== '/dashboard'), ...teacherItems]
-  else if (isParent) menuItems = [...baseMenuItems.filter(i => i.href !== '/dashboard'), ...parentItems]
+  if (isStudent) menuItems = [baseMenuItems[0], ...learn, ...baseMenuItems.slice(1), ...studentItems.filter(i => !(features?.coins && i.href === '/dashboard/shop') && !(hasJournal && i.href === '/dashboard/marks'))]
+  else if (isTeacher) menuItems = [...baseMenuItems.filter(i => i.href !== '/dashboard'), ...teacherItems, ...learn]
+  else if (isParent) menuItems = [...baseMenuItems.filter(i => i.href !== '/dashboard'), ...parentItems.filter(i => !(hasJournal && i.href === '/dashboard/marks')), ...learn]
 
   return (
     <>
@@ -135,7 +147,7 @@ export function Sidebar() {
 
         <nav className="flex-1 mt-6 flex flex-col gap-1 px-4">
           {menuItems.map(({ icon: Icon, label, href }) => {
-            const isActive = pathname === href
+            const isActive = pathname === href || (href !== '/dashboard' && pathname?.startsWith(href + '/'))
             return (
               <Link
                 key={href}
@@ -168,46 +180,7 @@ export function Sidebar() {
         </div>
       </aside>
 
-      {/* Mobile bottom tab bar (xuddi shunday filter) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50">
-        <div className="absolute inset-0 bg-white/90 backdrop-blur-xl border-t border-gray-200 rounded-t-3xl shadow-2xl" />
-        <ul className="relative flex items-end justify-around px-4 pt-2 pb-6">
-          {menuItems.map(({ icon: Icon, label, href }) => {
-            const isActive = pathname === href
-            const isExtra  = href === "/dashboard/extra-lesson"
-
-            if (isExtra) {
-              return (
-                <li key={href} className="flex flex-col items-center -mt-7">
-                  <Link href={href} className="flex flex-col items-center gap-1">
-                    <span className={`w-16 h-16 rounded-full flex items-center justify-center shadow-xl transition-all duration-300
-                      ${isActive ? "bg-yellow-400 scale-110" : "bg-gray-800 hover:bg-gray-700"}`}>
-                      <Icon className={`h-7 w-7 ${isActive ? "text-gray-900" : "text-white"}`} />
-                    </span>
-                    <span className={`text-[10px] font-semibold ${isActive ? "text-yellow-500" : "text-gray-500"}`}>
-                      {label}
-                    </span>
-                  </Link>
-                </li>
-              )
-            }
-
-            return (
-              <li key={href}>
-                <Link href={href} className="flex flex-col items-center gap-1 px-2 py-1">
-                  <span className={`w-11 h-11 flex items-center justify-center rounded-2xl transition-all duration-200
-                    ${isActive ? "bg-gray-800 shadow-md scale-110" : "bg-transparent"}`}>
-                    <Icon className={`h-5 w-5 ${isActive ? "text-yellow-400" : "text-gray-400"}`} />
-                  </span>
-                  <span className={`text-[10px] font-semibold ${isActive ? "text-gray-900" : "text-gray-400"}`}>
-                    {label}
-                  </span>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
-      </nav>
+      <MobileBar items={menuItems} pathname={pathname || ''} prefer={isTeacher ? TEACHER_PRIMARY : isParent ? PARENT_PRIMARY : STUDENT_PRIMARY} onLogout={logout} />
     </>
   )
 }

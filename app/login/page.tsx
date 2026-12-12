@@ -1,267 +1,206 @@
 "use client"
-
-import type React from "react"
-import { useState } from "react"
-import { useRouter } from "next/navigation"
-import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Card, CardContent } from "@/components/ui/card"
-import { Lock, Eye, EyeOff, Smartphone, ArrowRight, GraduationCap, Users } from "lucide-react"
+/*
+ * Sign-in, built like the mobile app's login screen: the role's colour sky with the Ilmify mark,
+ * and a white sheet with the role switch (O‘quvchi / Ustoz / Ota-ona), phone, password and Kirish.
+ */
+import { Suspense, useEffect, useRef, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useAuth } from "@/contexts/AuthContext"
-import { motion } from "framer-motion"
-import { toast } from "sonner"
+import { setLang, useT } from "@/components/app/i18n"
+import { Icon } from "@/components/app/Icon"
+import { AccentScope, Button, Segmented } from "@/components/app/kit"
+import { ACCENT, C, accentVars, type Role } from "@/components/app/theme"
 
-type UserRole = "student" | "parent"
+const ROLES: Role[] = ["student", "teacher", "parent"]
+const ROLE_LABEL: Record<Role, string> = { student: "O‘quvchi", teacher: "Ustoz", parent: "Ota-ona" }
+const TAGLINE: Record<Role, string> = {
+  student: "Darslar, davomat va to‘lovlaring bir joyda",
+  teacher: "Guruhlar, davomat va oylik bir joyda",
+  parent: "Farzandingizning o‘qishi doim ko‘z oldingizda",
+}
 
-export default function LoginPage() {
-  const [phone, setPhone] = useState("+998")
-  const [password, setPassword] = useState("")
-  const [showPassword, setShowPassword] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState("")
-  const [role, setRole] = useState<UserRole>("student")
+/** "901234567" → "90 123 45 67" */
+const groupDigits = (d: string) => [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(" ")
 
-  const { login } = useAuth()
+function Login() {
+  const t = useT()
+  const params = useSearchParams()
   const router = useRouter()
+  const { login, user } = useAuth()
+  const first = params.get("role") as Role | null
+  const [role, setRole] = useState<Role>(first && ROLES.includes(first) ? first : "student")
+  const [digits, setDigits] = useState("")
+  const [password, setPassword] = useState("")
+  const [show, setShow] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [focus, setFocus] = useState<"phone" | "pw" | null>(null)
+  const pwRef = useRef<HTMLInputElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  const accent = ACCENT[role]
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsLoading(true)
-    setError("")
+  useEffect(() => {
+    if (user) router.replace("/dashboard")
+  }, [user, router])
 
-    const cleanedPhone = phone.replace(/\D/g, '')
-    
-    if (!cleanedPhone || cleanedPhone.length !== 12) {
-      setError("Iltimos, to'liq telefon raqam kiriting (12 ta raqam)")
-      setIsLoading(false)
-      return
-    }
+  // A student of an English-language center who signed in here before sees the sign-in in English too.
+  useEffect(() => {
+    setLang(role === "student" && localStorage.getItem("app_lang") === "en" ? "en" : "uz")
+  }, [role])
 
-    if (!password) {
-      setError("Iltimos, parol kiriting")
-      setIsLoading(false)
-      return
-    }
-
-    try {
-      const phoneToSend = `+${cleanedPhone}`
-      const success = await login(phoneToSend, password, role === 'student' ? 'student' : 'parent')
-      
-      if (success) {
-        toast.success("Muvaffaqiyatli kirish!")
-        router.push("/dashboard")
-      } else {
-        setError("Kirish muvaffaqiyatsiz. Qayta urinib ko'ring.")
-      }
-    } catch (error: any) {
-      console.error('Login error:', error)
-      setError(error.message || "Telefon raqam yoki parol noto'g'ri")
-    } finally {
-      setIsLoading(false)
+  const fail = (msg: string) => {
+    setError(msg)
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      formRef.current?.animate([{ transform: "translateX(0)" }, { transform: "translateX(-8px)" }, { transform: "translateX(8px)" }, { transform: "translateX(-5px)" }, { transform: "translateX(0)" }], { duration: 240, easing: "ease-out" })
     }
   }
 
-  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    let value = e.target.value
-    value = value.replace(/[^\d+]/g, '')
-    if (!value.startsWith('+')) {
-      value = '+' + value.replace(/[^0-9]/g, '')
-    }
-    if (value.length > 13) {
-      value = value.substring(0, 13)
-    }
-    if (value.length >= 4) {
-      const countryCode = value.substring(0, 4)
-      const rest = value.substring(4).replace(/\D/g, '')
-      let formatted = countryCode
-      if (rest.length > 0) formatted += ` (${rest.substring(0, 2)}`
-      if (rest.length > 2) formatted += `) ${rest.substring(2, 5)}`
-      if (rest.length > 5) formatted += `-${rest.substring(5, 7)}`
-      if (rest.length > 7) formatted += `-${rest.substring(7, 9)}`
-      setPhone(formatted)
-    } else {
-      setPhone(value)
+  const submit = async (e?: React.FormEvent) => {
+    e?.preventDefault()
+    if (busy) return
+    if (digits.length < 7) return fail(t("Telefon raqamni to‘liq kiriting"))
+    if (!password) return fail(t("Parolni kiriting"))
+    setBusy(true)
+    setError(null)
+    try {
+      const ok = await login(`+998${digits}`, password.trim(), role)
+      if (!ok) {
+        fail(t("Telefon raqam yoki parol noto‘g‘ri"))
+        setBusy(false)
+        return
+      }
+      router.replace("/dashboard")
+    } catch (err: any) {
+      fail(err?.message ? t(err.message) : t("Kirib bo‘lmadi"))
+      setBusy(false)
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden bg-gradient-to-br from-slate-100 via-white to-blue-100">
-      {/* 3D chiziqli fon */}
-      <div className="absolute inset-0 pointer-events-none">
-        <div
-          className="absolute inset-0 opacity-[0.07]"
-          style={{
-            backgroundImage: `
-              repeating-linear-gradient(
-                45deg,
-                rgba(59,130,246,0.3) 0px,
-                rgba(59,130,246,0.3) 1px,
-                transparent 1px,
-                transparent 20px
-              ),
-              repeating-linear-gradient(
-                -45deg,
-                rgba(99,102,241,0.2) 0px,
-                rgba(99,102,241,0.2) 1px,
-                transparent 1px,
-                transparent 20px
-              )
-            `,
-          }}
-        />
-        {/* Yengil doiraviy 3D soya */}
-        <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-blue-200 rounded-full opacity-20 blur-3xl" />
-        <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-purple-200 rounded-full opacity-20 blur-3xl" />
-      </div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-sm relative z-10"
-      >
-        {/* Logo va nom (3D tekstli) */}
-        <div className="text-center mb-8">
-          <img src="./logo.jpg" className="w-66 h-66 mx-auto" alt="" />
+    <AccentScope accent={accent}>
+      <div className="app-root relative flex min-h-dvh flex-col overflow-hidden md:items-center md:justify-center md:py-10" style={{ ...accentVars(accent), background: accent.deep }}>
+        {/* The role's colour field; switching roles cross-fades it. */}
+        <div aria-hidden className="pointer-events-none fixed inset-0">
+          {ROLES.map((r) => (
+            <div
+              key={r}
+              className="absolute inset-0 transition-opacity duration-[420ms] ease-out"
+              style={{ opacity: r === role ? 1 : 0, background: `linear-gradient(150deg, ${ACCENT[r].deep} 0%, ${ACCENT[r].tint} 55%, ${ACCENT[r].glow} 100%)` }}
+            />
+          ))}
+          <span className="absolute -right-[120px] -top-[110px] h-80 w-80 rounded-full bg-white opacity-[0.16]" />
+          <span className="absolute -left-[90px] top-[210px] h-[190px] w-[190px] rounded-full bg-white opacity-10" />
+          <span className="absolute right-[46px] top-[120px] h-[90px] w-[90px] rounded-full bg-white opacity-[0.12]" />
         </div>
 
-        {/* 3D Card */}
-        <Card className="border-0 -mt-20 rounded-3xl bg-white/95 backdrop-blur-md shadow-[0_20px_50px_rgba(0,0,0,0.15),0_10px_20px_rgba(59,130,246,0.1)] transform-gpu">
-          <CardContent className="p-6 sm:p-8">
-            <div className="mb-6 text-center">
-              <h2 className="text-2xl font-bold text-gray-800 drop-shadow-sm">Hisobingizga kiring</h2>
-              <p className="text-sm text-gray-500 mt-1">Telefon raqam va parolingizni kiriting</p>
+        <div className="app-in relative flex min-h-[250px] flex-1 flex-col items-center justify-center gap-2 px-5 pb-9 pt-[max(40px,env(safe-area-inset-top))] text-center md:flex-none md:pb-8">
+          <span className="mb-2 flex h-24 w-24 items-center justify-center rounded-[30px] border border-white/40 bg-white/15 shadow-[0_20px_44px_-16px_rgba(5,10,40,0.55)] backdrop-blur-md">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-mark.png" alt="" className="h-[58px] w-[50px] object-contain" />
+          </span>
+          <h1 className="text-[42px] font-extrabold leading-[48px] tracking-[-1.4px] text-white">Ilmify</h1>
+          <p className="max-w-[300px] text-[16px] leading-[22px] text-white/85">{t(TAGLINE[role])}</p>
+        </div>
+
+        <div className="relative w-full md:max-w-[460px]">
+          <form
+            ref={formRef}
+            onSubmit={submit}
+            noValidate
+            className={`app-sheet flex flex-col gap-4 rounded-t-[34px] bg-white px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-7 shadow-[0_-18px_50px_-20px_rgba(5,10,40,0.45)] md:rounded-[34px] md:pb-7 md:shadow-[0_30px_80px_-30px_rgba(5,10,40,0.6)]`}>
+            <div className="flex flex-col gap-1">
+              <h2 className="text-[22px] font-bold leading-7 tracking-[-0.4px]" style={{ color: C.ink }}>{t("Xush kelibsiz")}</h2>
+              <p className="text-[15px] leading-5" style={{ color: C.ink2 }}>{t("Hisobingizga kiring")}</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Rol tanlash (3D tugmalar) */}
-              <div>
-                <label className="text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2 drop-shadow-sm">
-                  <Users className="w-4 h-4 text-indigo-600" />
-                  Kim sifatida kirmoqchisiz?
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setRole("student")}
-                    className={`flex flex-col items-center gap-1.5 py-3 px-4 rounded-xl font-medium transition-all duration-200
-                      shadow-[0_4px_6px_rgba(0,0,0,0.05),0_1px_3px_rgba(0,0,0,0.1)]
-                      active:shadow-inner active:translate-y-0.5
-                      ${role === "student"
-                        ? "bg-blue-50 text-blue-700 border-2 border-blue-500 shadow-[0_0_0_1px_rgba(59,130,246,0.5),0_4px_12px_rgba(59,130,246,0.3)]"
-                        : "bg-white text-gray-600 border-2 border-gray-200 hover:border-gray-300 hover:shadow-md"
-                      }`}
-                  >
-                    <GraduationCap className="w-5 h-5" />
-                    <span className="text-sm font-semibold">O‘quvchi</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRole("parent")}
-                    className={`flex flex-col items-center gap-1.5 py-3 px-4 rounded-xl font-medium transition-all duration-200
-                      shadow-[0_4px_6px_rgba(0,0,0,0.05),0_1px_3px_rgba(0,0,0,0.1)]
-                      active:shadow-inner active:translate-y-0.5
-                      ${role === "parent"
-                        ? "bg-purple-50 text-purple-700 border-2 border-purple-500 shadow-[0_0_0_1px_rgba(139,92,246,0.5),0_4px_12px_rgba(139,92,246,0.3)]"
-                        : "bg-white text-gray-600 border-2 border-gray-200 hover:border-gray-300 hover:shadow-md"
-                      }`}
-                  >
-                    <Users className="w-5 h-5" />
-                    <span className="text-sm font-semibold">Ota-ona</span>
-                  </button>
-                </div>
-              </div>
+            <Segmented<Role>
+              value={role}
+              onChange={(r) => {
+                setRole(r)
+                setError(null)
+              }}
+              items={ROLES.map((r) => ({ key: r, label: t(ROLE_LABEL[r]) }))}
+            />
 
-              {/* Telefon input (3D) */}
-              <div>
-                <label className="text-sm font-semibold text-gray-700 flex items-center gap-2 mb-1 drop-shadow-sm">
-                  <Smartphone className="w-4 h-4 text-indigo-600" />
-                  Telefon raqamingiz
-                </label>
-                <div className="relative">
-                  <Input
-                    type="tel"
-                    placeholder="+998 (__) ___-__-__"
-                    value={phone}
-                    onChange={handlePhoneChange}
-                    className="h-12 text-base pl-12 bg-white border-2 border-gray-200 rounded-xl shadow-inner shadow-[inset_0_2px_4px_rgba(0,0,0,0.05)] focus:shadow-[0_0_0_3px_rgba(59,130,246,0.2),inset_0_2px_4px_rgba(0,0,0,0.05)] focus:border-blue-500 transition-all"
-                    required
-                  />
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-lg">🇺🇿</span>
-                </div>
-              </div>
+            <label className="flex flex-col gap-2">
+              <span className="text-[14px] font-semibold" style={{ color: C.ink2 }}>{t("Telefon raqam")}</span>
+              <span
+                className="flex h-14 items-center gap-2 rounded-[18px] border-[1.5px] pl-4 pr-2 transition-colors"
+                style={{ background: focus === "phone" ? "#fff" : C.bg, borderColor: focus === "phone" ? accent.tint : error && digits.length < 7 ? C.absent : "transparent" }}
+                onFocus={() => setFocus("phone")}
+                onBlur={() => setFocus(null)}>
+                <span className="text-[17px] font-bold tabular-nums" style={{ color: C.ink }}>+998</span>
+                <span className="h-[22px] w-px bg-[rgba(14,21,48,0.12)]" />
+                <input
+                  value={groupDigits(digits)}
+                  onChange={(e) => {
+                    setDigits(e.target.value.replace(/\D/g, "").replace(/^998(?=\d{9})/, "").slice(0, 9))
+                    setError(null)
+                  }}
+                  onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), pwRef.current?.focus())}
+                  placeholder="90 123 45 67"
+                  inputMode="tel"
+                  autoComplete="tel-national"
+                  className="h-full min-w-0 flex-1 bg-transparent text-[17px] tabular-nums outline-none placeholder:text-[#69708C]"
+                  style={{ color: C.ink, caretColor: accent.tint }}
+                />
+              </span>
+            </label>
 
-              {/* Parol input (3D) */}
-              <div>
-                <label className="text-sm font-semibold text-gray-700 flex items-center gap-2 mb-1 drop-shadow-sm">
-                  <Lock className="w-4 h-4 text-indigo-600" />
-                  Parol
-                </label>
-                <div className="relative">
-                  <Input
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Parolingiz"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="h-12 text-base pl-12 pr-10 bg-white border-2 border-gray-200 rounded-xl shadow-inner shadow-[inset_0_2px_4px_rgba(0,0,0,0.05)] focus:shadow-[0_0_0_3px_rgba(59,130,246,0.2),inset_0_2px_4px_rgba(0,0,0,0.05)] focus:border-blue-500 transition-all"
-                    required
-                  />
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
+            <label className="flex flex-col gap-2">
+              <span className="text-[14px] font-semibold" style={{ color: C.ink2 }}>{t("Parol")}</span>
+              <span
+                className="flex h-14 items-center gap-2 rounded-[18px] border-[1.5px] pl-4 pr-2 transition-colors"
+                style={{ background: focus === "pw" ? "#fff" : C.bg, borderColor: focus === "pw" ? accent.tint : "transparent" }}
+                onFocus={() => setFocus("pw")}
+                onBlur={() => setFocus(null)}>
+                <Icon name="lock" size={18} color={focus === "pw" ? accent.tint : C.ink3} />
+                <input
+                  ref={pwRef}
+                  type={show ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value)
+                    setError(null)
+                  }}
+                  placeholder={t("Parolingiz")}
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  className="h-full min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#69708C]"
+                  style={{ color: C.ink, caretColor: accent.tint }}
+                />
+                <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? t("Parolni yashirish") : t("Parolni ko‘rsatish")} className="flex h-10 w-10 items-center justify-center">
+                  <Icon name={show ? "eyeOff" : "eye"} size={20} color={C.ink3} />
+                </button>
+              </span>
+            </label>
 
-              {error && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm shadow-sm">
-                  {error}
-                </div>
-              )}
+            {error ? (
+              <p role="alert" className="app-in flex items-center gap-2 rounded-xl p-3 text-[14px] font-semibold" style={{ background: C.absentSoft, color: C.absent }}>
+                <Icon name="error" size={17} color={C.absent} />
+                <span className="flex-1">{error}</span>
+              </p>
+            ) : null}
 
-              <div className="text-right">
-                <Link href="/forgot-password" className="text-sm text-indigo-600 font-medium hover:underline drop-shadow-sm">
-                  Parolni unutdingizmi?
-                </Link>
-              </div>
+            <Button type="submit" label={t("Kirish")} loading={busy} className="mt-1 w-full" />
 
-              {/* 3D Login tugma */}
-              <Button
-                type="submit"
-                className={`w-full h-12 text-white font-bold rounded-xl shadow-[0_8px_15px_rgba(0,0,0,0.15)] active:shadow-[0_4px_8px_rgba(0,0,0,0.2)] active:translate-y-0.5 transition-all ${
-                  role === "student"
-                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-500/40"
-                    : "bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 shadow-purple-500/40"
-                }`}
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    Kutilmoqda...
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    Kirish <ArrowRight className="h-4 w-4" />
-                  </div>
-                )}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+            <p className="text-center text-[13px] font-medium leading-[18px]" style={{ color: C.ink3 }}>
+              {t("Login va parolni o‘quv markazingiz beradi.")}
+              <br />
+              {t("Parolni unutsangiz, administratorga murojaat qiling.")}
+            </p>
+          </form>
+        </div>
+      </div>
+    </AccentScope>
+  )
+}
 
-        <p className="text-center text-sm text-gray-500 mt-6 drop-shadow-sm">
-          Hisobingiz yo‘qmi?{" "}
-          <Link href="/register" className="text-indigo-600 font-semibold hover:underline">
-            Administrator bilan bog‘laning
-          </Link>
-        </p>
-      </motion.div>
-    </div>
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <Login />
+    </Suspense>
   )
 }

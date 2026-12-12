@@ -1,12 +1,12 @@
 "use client"
 
-import { ChatProvider } from "@/contexts/ChatContext"
-import { ChatPageContent } from "./ChatPageContent"
+import { Suspense } from "react"
+import { ChatScreen } from "@/components/app/chat/ChatScreen"
 
 export default function ChatPage() {
   return (
-    <ChatProvider>
-      <ChatPageContent />
-    </ChatProvider>
+    <Suspense fallback={null}>
+      <ChatScreen />
+    </Suspense>
   )
 }

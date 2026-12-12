@@ -31,6 +31,8 @@ import {
   ChatMessage,
   ChatMember,
 } from "@/lib/chat"
+import { t } from "@/components/app/i18n"
+import Link from "next/link"
 
 // ─── Emoji Picker ─────────────────────────────────────────────────────────────
 const EMOJIS = ["😀","😂","😍","🥰","😎","🤔","😢","😡","👍","👎","❤️","🔥","🎉","🙏","💯","✅","😊","🤣","😭","😤","👏","🫶","💪","🎊","✨","😇","🥳","😏","🤩","💀","🫠","🤗","😋","🤯","😴","🥱","😅","😬","🫡","🤝"]
@@ -56,9 +58,9 @@ function EmojiPicker({ onSelect, onClose }: { onSelect: (e: string) => void; onC
 // ─── Role Badge ────────────────────────────────────────────────────────────────
 function RoleBadge({ role }: { role: string }) {
   const config: Record<string, { label: string; className: string }> = {
-    main_teacher: { label: "Asosiy o'qituvchi", className: "bg-blue-100 text-blue-700 border border-blue-200" },
-    support_teacher: { label: "Yordamchi o'qituvchi", className: "bg-purple-100 text-purple-700 border border-purple-200" },
-    student: { label: "O'quvchi", className: "bg-green-100 text-green-700 border border-green-200" },
+    main_teacher: { label: t("Asosiy ustoz"), className: "bg-blue-100 text-blue-700 border border-blue-200" },
+    support_teacher: { label: t("Yordamchi ustoz"), className: "bg-purple-100 text-purple-700 border border-purple-200" },
+    student: { label: t("O‘quvchi"), className: "bg-green-100 text-green-700 border border-green-200" },
   }
   const c = config[role] ?? { label: role, className: "bg-gray-100 text-gray-600 border border-gray-200" }
   return (
@@ -118,7 +120,7 @@ function MessageBubble({
             <span className={`text-xs font-semibold ${nameColor}`}>{message.sender_name}</span>
             {message.sender_type === "teacher" && (
               <span className="text-[9px] bg-blue-100 text-blue-700 border border-blue-200 px-1.5 py-0.5 rounded-full font-bold">
-                👨‍🏫 Asosiy
+                👨‍🏫 {t("Asosiy")}
               </span>
             )}
             
@@ -137,7 +139,7 @@ function MessageBubble({
             <div className="relative">
               <img
                 src={getFileUrl(message.file_url)}
-                alt={message.file_name || "Rasm"}
+                alt={message.file_name || t("Rasm")}
                 className="max-w-full max-h-80 object-cover cursor-pointer block hover:opacity-95 transition-opacity"
                 onClick={() => window.open(getFileUrl(message.file_url!), "_blank")}
               />
@@ -163,7 +165,7 @@ function MessageBubble({
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-semibold truncate text-gray-800">
-                  {message.file_name || "Fayl"}
+                  {message.file_name || t("Fayl")}
                 </p>
                 {message.file_size && (
                   <p className="text-[11px] text-gray-400 mt-0.5">{formatFileSize(message.file_size)}</p>
@@ -232,7 +234,7 @@ function MembersSidebar({
           <RoleBadge role={m.role} />
         </div>
         <span className={`text-[11px] font-medium ${isOnline ? "text-green-600" : "text-gray-400"}`}>
-          {isOnline ? "Online" : "Offline"}
+          {isOnline ? t("Onlayn") : t("Oflayn")}
         </span>
       </div>
     )
@@ -254,7 +256,7 @@ function MembersSidebar({
     <div className="w-72 border-l border-gray-100 flex flex-col bg-white shrink-0">
       <div className="flex items-center gap-3 px-4 py-3.5 border-b border-gray-100">
         <div className="flex-1">
-          <h3 className="font-semibold text-sm text-gray-900">Guruh a'zolari</h3>
+          <h3 className="font-semibold text-sm text-gray-900">{t("Guruh a’zolari")}</h3>
           <p className="text-xs text-gray-400">{members.length} ta a'zo</p>
         </div>
         <button
@@ -265,9 +267,9 @@ function MembersSidebar({
         </button>
       </div>
       <div className="flex-1 overflow-y-auto divide-y divide-gray-50">
-        <Section title="Asosiy o'qituvchilar" emoji="👨‍🏫" items={mainTeachers} />
-        <Section title="Yordamchi o'qituvchilar" emoji="🧑‍💻" items={supportTeachers} />
-        <Section title="O'quvchilar" emoji="👦" items={students} />
+        <Section title={t("Asosiy ustozlar")} emoji="👨‍🏫" items={mainTeachers} />
+        <Section title={t("Yordamchi ustozlar")} emoji="🧑‍💻" items={supportTeachers} />
+        <Section title={t("O‘quvchilar")} emoji="👦" items={students} />
       </div>
     </div>
   )
@@ -296,10 +298,10 @@ function RoomListPanel({
       {/* Sidebar Header */}
       <div
         className="px-4 pt-5 pb-3 shrink-0"
-        style={{ background: "linear-gradient(135deg, #1d6fb3 0%, #2481cc 100%)" }}
+        style={{ background: "linear-gradient(135deg, var(--a-deep) 0%, var(--a-tint) 100%)" }}
       >
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-[17px] font-bold text-white">Chatlar</h2>
+          <h2 className="flex items-center gap-2 text-[28px] font-extrabold tracking-[-0.6px] text-white"><Link href="/dashboard" aria-label={t("Orqaga")} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 md:hidden"><ChevronLeft className="h-5 w-5" /></Link>{t("Chatlar")}</h2>
           {totalUnread > 0 && (
             <span className="bg-white/20 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
               {totalUnread > 99 ? "99+" : totalUnread}
@@ -311,7 +313,7 @@ function RoomListPanel({
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Qidirish..."
+            placeholder={t("Qidirish…")}
             className="w-full pl-8 pr-3 py-2 text-[13px] bg-white/15 rounded-xl border-0 outline-none text-white placeholder:text-white/60 focus:bg-white/25 transition-colors"
           />
         </div>
@@ -338,10 +340,10 @@ function RoomListPanel({
             </div>
             <div>
               <p className="text-sm font-semibold text-gray-700">
-                {search ? "Topilmadi" : "Chatlar mavjud emas"}
+                {search ? t("Topilmadi") : t("Chat yo‘q")}
               </p>
               <p className="text-xs text-gray-400 mt-1">
-                {search ? "Boshqa so'z kiriting" : "Guruhga biriktirilganda avtomatik chiqadi"}
+                {search ? t("Boshqa so‘z kiriting") : t("Guruhga qo‘shilganingizdan keyin guruh chati shu yerda paydo bo‘ladi.")}
               </p>
             </div>
           </div>
@@ -360,7 +362,7 @@ function RoomListPanel({
                 className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 active:bg-gray-100 transition-colors text-left border-b border-gray-50"
               >
                 <div className="relative shrink-0">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-400 to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-sm">
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[var(--a-tint)] to-[var(--a-deep)] flex items-center justify-center text-white font-bold text-lg shadow-sm">
                     {group.name.charAt(0).toUpperCase()}
                   </div>
                   {hasOnline && (
@@ -372,7 +374,7 @@ function RoomListPanel({
                     <h3 className="font-semibold text-[13.5px] text-gray-900 truncate">{group.name}</h3>
                     <div className="flex items-center gap-1.5 shrink-0">
                       {unread > 0 && (
-                        <span className="min-w-[20px] h-5 px-1.5 bg-blue-500 text-white text-[10px] font-bold flex items-center justify-center rounded-full">
+                        <span className="min-w-[20px] h-5 px-1.5 bg-[var(--a-tint)] text-white text-[10px] font-bold flex items-center justify-center rounded-full">
                           {unread > 99 ? "99+" : unread}
                         </span>
                       )}
@@ -384,7 +386,7 @@ function RoomListPanel({
                   <p className="text-[12px] text-gray-500 truncate mt-0.5">
                     {room.last_message
                       ? `${room.last_message.sender_name}: ${room.last_message.text || room.last_message.message_type}`
-                      : "Hali xabar yo'q"}
+                      : t("Hali xabar yo‘q. Birinchi bo‘lib yozing!")}
                   </p>
                 </div>
               </button>
@@ -460,7 +462,7 @@ function ChatArea() {
     if (!file || !selectedRoom) return
     const maxSize = type === "image" ? 5 * 1024 * 1024 : 20 * 1024 * 1024
     if (file.size > maxSize) {
-      alert(type === "image" ? "Rasm 5 MB dan kichik bo'lishi kerak" : "Fayl 20 MB dan kichik bo'lishi kerak")
+      alert(type === "image" ? t("Rasm 5 MB dan kichik bo‘lishi kerak") : t("Fayl 20 MB dan kichik bo‘lishi kerak"))
       e.target.value = ""
       return
     }
@@ -493,9 +495,9 @@ function ChatArea() {
           <div className="w-24 h-24 rounded-full bg-white/70 backdrop-blur flex items-center justify-center mx-auto mb-5 shadow-sm">
             <MessageSquare className="h-12 w-12 text-blue-400" />
           </div>
-          <h3 className="text-xl font-bold text-gray-800 mb-2">Chatni tanlang</h3>
+          <h3 className="text-xl font-bold text-gray-800 mb-2">{t("Chatni tanlang")}</h3>
           <p className="text-sm text-gray-500">
-            Chap paneldan guruh chatini tanlang va muloqotni boshlang
+            {t("Chap paneldan guruh chatini tanlang va muloqotni boshlang")}
           </p>
         </div>
       </div>
@@ -523,7 +525,7 @@ function ChatArea() {
         {/* Chat Header */}
         <div
           className="flex items-center gap-3 px-4 py-3 shrink-0 shadow-sm"
-          style={{ background: "linear-gradient(135deg, #1d6fb3 0%, #2481cc 100%)" }}
+          style={{ background: "linear-gradient(135deg, var(--a-deep) 0%, var(--a-tint) 100%)" }}
         >
           {/* Mobile back */}
           <button
@@ -543,8 +545,8 @@ function ChatArea() {
           <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setShowMembers(!showMembers)}>
             <h3 className="font-semibold text-[15px] text-white truncate leading-tight">{group.name}</h3>
             <p className="text-[12px] text-blue-100 leading-tight">
-              {members.length} a'zo
-              {onlineCount > 0 && ` • ${onlineCount} online`}
+              {t("{n} a’zo", { n: members.length })}
+              {onlineCount > 0 && ` • ${t("{n} onlayn", { n: onlineCount })}`}
             </p>
           </div>
 
@@ -592,8 +594,8 @@ function ChatArea() {
                 <MessageSquare className="h-8 w-8 text-blue-400" />
               </div>
               <div className="text-center">
-                <p className="text-sm font-bold text-gray-700">Hali xabarlar yo'q</p>
-                <p className="text-xs text-gray-500 mt-1">Birinchi bo'lib xabar yozing!</p>
+                <p className="text-sm font-bold text-gray-700">{t("Hali xabar yo‘q")}</p>
+                <p className="text-xs text-gray-500 mt-1">{t("Birinchi bo‘lib xabar yozing!")}</p>
               </div>
             </div>
           ) : (
@@ -604,7 +606,7 @@ function ChatArea() {
                     onClick={loadMoreMessages}
                     className="bg-white/80 backdrop-blur text-xs text-blue-600 font-semibold px-5 py-1.5 rounded-full shadow-sm hover:bg-white transition-colors border border-blue-100"
                   >
-                    Ko'proq yuklash
+                    {t("Ko‘proq yuklash")}
                   </button>
                 </div>
               )}
@@ -671,7 +673,7 @@ function ChatArea() {
                 value={inputText}
                 onChange={handleInputChange}
                 onKeyDown={handleKeyDown}
-                placeholder="Xabar yozing..."
+                placeholder={t("Xabar yozing…")}
                 className="flex-1 px-3.5 py-2.5 text-[13.5px] outline-none bg-transparent text-gray-800 placeholder:text-gray-400"
               />
               <div className="flex items-center gap-0.5 pr-2">
@@ -722,7 +724,7 @@ export function ChatPageContent() {
   const { rooms, roomsLoading, selectedRoom, selectRoom } = useChat()
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] bg-white overflow-hidden">
+    <div className="flex h-dvh md:p-4"><div className="flex min-w-0 flex-1 overflow-hidden bg-white md:rounded-[30px] md:shadow-[0_20px_50px_-30px_rgba(26,35,80,0.45)]">
       {/* Sidebar - always visible on md+, hidden on mobile when room selected */}
       <div
         className={`${
@@ -739,6 +741,7 @@ export function ChatPageContent() {
       {/* Chat Area - always visible on md+, shown on mobile when room selected */}
       <div className={`${selectedRoom ? "flex" : "hidden md:flex"} flex-1 min-w-0`}>
         <ChatArea />
+      </div>
       </div>
     </div>
   )

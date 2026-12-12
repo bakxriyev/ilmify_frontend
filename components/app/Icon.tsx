@@ -1,0 +1,90 @@
+/* The app's icon set: Material Symbols (what the mobile app draws on Android and web). */
+export const ICONS = {
+  reply: 'reply',
+  mood: 'add_reaction',
+  copy: 'content_copy',
+  pushpin: 'push_pin',
+  message: 'chat_bubble',
+  trash: 'delete',
+  heart: 'favorite',
+  attach: 'attach_file',
+  home: 'home',
+  calendar: 'calendar_month',
+  wallet: 'account_balance_wallet',
+  trophy: 'emoji_events',
+  person: 'person',
+  bell: 'notifications',
+  groups: 'groups',
+  pin: 'location_on',
+  money: 'payments',
+  check: 'check',
+  checkCircle: 'check_circle',
+  xCircle: 'cancel',
+  phone: 'call',
+  chevronRight: 'chevron_right',
+  chevronLeft: 'chevron_left',
+  logout: 'logout',
+  lock: 'lock',
+  clock: 'schedule',
+  door: 'meeting_room',
+  school: 'school',
+  family: 'family_restroom',
+  camera: 'photo_camera',
+  search: 'search',
+  close: 'close',
+  eye: 'visibility',
+  eyeOff: 'visibility_off',
+  refresh: 'refresh',
+  offline: 'wifi_off',
+  coin: 'monetization_on',
+  news: 'newspaper',
+  error: 'error',
+  pending: 'pending',
+  trend: 'trending_up',
+  chat: 'forum',
+  people: 'group',
+  table: 'table_chart',
+  play: 'play_arrow',
+  book: 'menu_book',
+  layers: 'layers',
+  bag: 'shopping_bag',
+  star: 'star',
+  plus: 'add',
+  homework: 'assignment',
+  settings: 'settings',
+  support: 'support_agent',
+  edit: 'edit',
+  history: 'history',
+  arrived: 'how_to_reg',
+  checkAll: 'done_all',
+  language: 'translate',
+  mic: 'mic',
+  volume: 'volume_up',
+  film: 'movie',
+  file: 'description',
+  send: 'send',
+  photo: 'image',
+  headphones: 'headphones',
+  quiz: 'quiz',
+  grade: 'grade',
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, size = 22, color, fill = true, weight = 500, className = '', style }: { name: IconName; size?: number; color?: string; fill?: boolean; weight?: number; className?: string; style?: React.CSSProperties }) {
+  return (
+    <span
+      aria-hidden
+      className={`material-symbols-rounded select-none leading-none ${className}`}
+      style={{
+        fontSize: size,
+        width: size,
+        height: size,
+        color,
+        fontVariationSettings: `'FILL' ${fill ? 1 : 0}, 'wght' ${weight}, 'GRAD' 0, 'opsz' ${Math.min(48, Math.max(20, size))}`,
+        ...style,
+      }}>
+      {ICONS[name]}
+    </span>
+  );
+}

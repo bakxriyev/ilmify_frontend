@@ -918,6 +918,25 @@ class ApiService {
     return response.json();
   }
 
+  /** The signed-in student's own photo (multipart field "photo"). Returns the stored file name. */
+  async uploadMyPhoto(file: File): Promise<{ photo: string; photo_url: string }> {
+    const fd = new FormData()
+    fd.append('photo', file, file.name)
+    const response = await fetch(`${API_URL}/api/student-auth/photo`, {
+      method: 'POST',
+      headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
+      body: fd,
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(Array.isArray(data?.message) ? data.message[0] : data?.message || 'Rasmni saqlab bo‘lmadi')
+    return data
+  }
+
+  async removeMyPhoto(): Promise<void> {
+    const response = await fetch(`${API_URL}/api/student-auth/photo`, { method: 'DELETE', headers: this.getHeaders() })
+    if (!response.ok) throw new Error('Rasmni o‘chirib bo‘lmadi')
+  }
+
   async updateStudent(studentId: string, data: any): Promise<any> {
     const isFormData = data instanceof FormData
     const response = await fetch(`${API_URL}/students/${studentId}`, {

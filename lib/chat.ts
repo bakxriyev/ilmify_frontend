@@ -1,4 +1,5 @@
 import { io, Socket } from "socket.io-client"
+import { t } from "@/components/app/i18n"
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.ilmify-edu.uz"
 
@@ -134,7 +135,7 @@ export const chatApi = {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ last_message_id: lastMessageId }),
+      body: JSON.stringify({ last_message_id: Number(lastMessageId) }),
     })
     if (!res.ok) throw new Error("Failed to mark as read")
     return res.json()
@@ -164,38 +165,26 @@ export function getFileUrl(path: string | null | undefined): string {
   return `${API_URL}/${path}`
 }
 
-export function formatTime(dateStr: string): string {
-  const date = new Date(dateStr)
-  const now = new Date()
-  const diff = now.getTime() - date.getTime()
-  const minutes = Math.floor(diff / 60000)
-  const hours = Math.floor(diff / 3600000)
-  const days = Math.floor(diff / 86400000)
+const two = (n: number) => String(n).padStart(2, "0")
 
-  if (minutes < 1) return "Hozir"
-  if (minutes < 60) return `${minutes}m`
-  if (hours < 24) return `${hours}h`
-  if (days < 7) return `${days}k`
-  return date.toLocaleDateString("uz-UZ", { day: "numeric", month: "short" })
+/** Like the app's chat list: 14:05 today, "Kecha" yesterday, otherwise 07.12. */
+export function formatTime(dateStr: string): string {
+  const d = new Date(dateStr)
+  if (Number.isNaN(d.getTime())) return ""
+  const now = new Date()
+  if (d.toDateString() === now.toDateString()) return `${two(d.getHours())}:${two(d.getMinutes())}`
+  const y = new Date(now)
+  y.setDate(now.getDate() - 1)
+  if (d.toDateString() === y.toDateString()) return t("Kecha")
+  return `${two(d.getDate())}.${two(d.getMonth() + 1)}`
 }
 
+/** Time of a message: 14:05 today, otherwise 07.12 · 14:05. */
 export function formatDate(dateStr: string): string {
-  const date = new Date(dateStr)
-  const now = new Date()
-  const isToday =
-    date.getDate() === now.getDate() &&
-    date.getMonth() === now.getMonth() &&
-    date.getFullYear() === now.getFullYear()
-
-  if (isToday) {
-    return date.toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" })
-  }
-  return date.toLocaleDateString("uz-UZ", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  })
+  const d = new Date(dateStr)
+  if (Number.isNaN(d.getTime())) return ""
+  const hm = `${two(d.getHours())}:${two(d.getMinutes())}`
+  return d.toDateString() === new Date().toDateString() ? hm : `${two(d.getDate())}.${two(d.getMonth() + 1)} · ${hm}`
 }
 
 export function getFileIcon(fileName: string): string {

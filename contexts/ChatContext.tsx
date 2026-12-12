@@ -190,7 +190,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         setMembers(memberRes)
         if (msgRes.data.length > 0) {
           const lastId = msgRes.data[msgRes.data.length - 1].id
-          chatApi.markAsRead(room.id, lastId)
+          chatApi.markAsRead(room.id, lastId).catch(() => {})
         }
       } catch (err) {
         console.error("Failed to load messages:", err)

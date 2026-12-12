@@ -4,10 +4,8 @@
 import type React from "react"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Sidebar } from "@/components/layout/Sidebar"
-import { Header } from "@/components/layout/Header"
+import { AppScope, Shell } from "@/components/app/Shell"
 import { useAuth } from "@/contexts/AuthContext"
-import { LoadingSpinner } from "@/components/ui/LoadingSpinner"
 import { toast } from "sonner"
 import { usePathname } from 'next/navigation';
 
@@ -17,7 +15,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [isDeviceValid, setIsDeviceValid] = useState<boolean | null>(null)
   const pathname = usePathname();
   
-  const isExercises = pathname?.startsWith('/dashboard/exercises');
+  // Full-screen runners: no tab bar or sidebar.
+  const isExercises = pathname?.startsWith('/dashboard/exercises') || pathname?.startsWith('/dashboard/units/exercise');
   const isStudent = role === 'student';
 
   useEffect(() => {
@@ -66,24 +65,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (isLoading || isDeviceValid === null) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50">
-        <LoadingSpinner />
-      </div>
+      <AppScope>
+        <div className="flex min-h-dvh items-center justify-center">
+          <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-[var(--a-tint)] border-t-transparent" />
+        </div>
+      </AppScope>
     )
   }
 
   if (!user || !isDeviceValid) return null
 
-  /* ── Layout ── */
   return (
-    <div className="flex min-h-screen bg-gray-50">
-      {!isExercises && <Sidebar />}
-      <div className={`flex flex-col flex-1 min-w-0 min-h-screen ${!isExercises ? '' : ''}`}>
-        {!isExercises && <Header />}
-        <main className={`flex-1 overflow-auto ${!isExercises ? 'pb-24 md:pb-0' : ''}`}>
-          {children}
-        </main>
-      </div>
-    </div>
+    <AppScope>
+      <Shell bare={isExercises} noTabs={pathname?.startsWith('/dashboard/chat')}>{children}</Shell>
+    </AppScope>
   )
 }
